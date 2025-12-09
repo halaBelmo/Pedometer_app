@@ -1,9 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:pedo_metreapp/models/stats_data.dart';
 import 'package:pedo_metreapp/widgets/statcard.dart';
-import 'package:pedo_metreapp/screens/ble_pedometer_screen.dart';
 import 'package:pedo_metreapp/services/ble_pedometer_service.dart';
+import 'package:pedo_metreapp/services/stats_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen(this.name, {super.key});
@@ -17,6 +18,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _stepCount = 0;
   final BLEPedometerService _bleService = BLEPedometerService();
+  final StatsService _statsService = StatsService();
 
   @override
   void initState() {
@@ -33,6 +35,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Get stats summary for current step count
+    final stats = _statsService.getStatsSummary(_stepCount);
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF121212),
@@ -55,15 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.bluetooth),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) =>  BLEPedometerScreen()),
-              );
-            },
-          ),
           IconButton(
             onPressed: () {},
             icon: const Icon(
@@ -104,13 +100,9 @@ class _HomeScreenState extends State<HomeScreen> {
             // Stats Row
             _buildStatsRow(),
             const SizedBox(height: 20),
-
-            // Distance Card
-            _buildDistanceCard(),
+            _buildDistanceCard(stats),
             const SizedBox(height: 20),
-
-            // Calories Burnt Card
-            _buildCaloriesCard(),
+            _buildCaloriesCard(stats),
             const SizedBox(height: 20),
           ],
         ),
@@ -229,33 +221,33 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDistanceCard() {
-    return const Row(
+  Widget _buildDistanceCard(StatsData stats) {
+    return Row(
       children: [
         Expanded(
           child: StatCard(
             icon: Icons.directions_run,
-            iconColor: Color.fromARGB(255, 142, 86, 255), // Deep Orange
+            iconColor: const Color.fromARGB(255, 142, 86, 255),
             label: 'Your Distance',
-            value: '10.24',
+            value: stats.distance.toStringAsFixed(2),
             unit: 'km',
           ),
         ),
-        SizedBox(width: 16),
+        const SizedBox(width: 16),
         Expanded(
           child: StatCard(
-            icon: Icons.favorite_border,
-            iconColor: Color(0xFF4CAF50), // Green
-            label: 'Heart Rate',
-            value: '124',
-            unit: 'bpm',
+            icon: Icons.timer,
+            iconColor: const Color(0xFF4CAF50),
+            label: 'Duration',
+            value: stats.duration.toString(),
+            unit: 'min',
           ),
         ),
       ],
     );
   }
 
-  Widget _buildCaloriesCard() {
+  Widget _buildCaloriesCard(StatsData stats) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -284,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                '580',
+                stats.calories.toStringAsFixed(0),
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.bold,
                   fontSize: 36,

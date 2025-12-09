@@ -15,11 +15,11 @@ class MyApp extends StatelessWidget {
       title: 'CercuitRun',
       theme: ThemeData(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF121212), // Very dark grey
+        scaffoldBackgroundColor: const Color(0xFF121212),
         textTheme: GoogleFonts.poppinsTextTheme(Theme.of(context).textTheme)
             .apply(bodyColor: Colors.white),
       ),
-      home:  WelcomeScreen(),
+      home: const WelcomeScreen(),
     );
   }
 }

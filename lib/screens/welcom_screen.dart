@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:pedo_metreapp/screens/home_screen.dart';
-
+import 'package:pedo_metreapp/screens/main_navigation.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -154,7 +153,12 @@ class WelcomeScreen extends StatelessWidget {
           child: ElevatedButton(
             onPressed: () {
               // Navigate to the next screen
-              Navigator.push(context , MaterialPageRoute(builder: (context) => HomeScreen('ghofrane')));
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const MainNavigation(userName: 'ghofrane'),
+                ),
+              );
             },
             style: ElevatedButton.styleFrom(
               // Make the button transparent to show the container's gradient
