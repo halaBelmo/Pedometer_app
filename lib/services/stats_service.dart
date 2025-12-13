@@ -1,6 +1,7 @@
 import 'package:pedo_metreapp/models/user_profile.dart';
 import 'package:pedo_metreapp/models/stats_data.dart';
 import 'package:pedo_metreapp/models/step_data.dart';
+import 'package:pedo_metreapp/services/database_service.dart';
 
 class StatsService {
   late UserProfile userProfile;
@@ -128,9 +129,14 @@ class StatsService {
 
   // ==================== STEP STATISTICS ====================
 
-  /// Add step data to history
-  void addStepData(StepData stepData) {
+  /// Add step data to history (also saves in Firestore when signed in)
+  Future<void> addStepData(StepData stepData) async {
     _stepHistory.add(stepData);
+    try {
+      await DatabaseService().saveStepData(stepData);
+    } catch (e) {
+      // Fail silently (or log) if saving fails - keep in memory state
+    }
   }
 
   /// Get average steps per hour
@@ -258,6 +264,18 @@ class StatsService {
     userProfile = profile;
   }
 
+  /// Load user profile from Firestore (if exists)
+  Future<void> loadProfileFromDb() async {
+    try {
+      final profile = await DatabaseService().getUserProfile();
+      if (profile != null) {
+        userProfile = profile;
+      }
+    } catch (e) {
+      // ignore errors for now
+    }
+  }
+
   /// Update specific user metric
   void updateUserMetric({
     double? weight,
@@ -278,6 +296,17 @@ class StatsService {
   /// Clear all step history (useful for daily reset)
   void clearHistory() {
     _stepHistory.clear();
+  }
+
+  /// Load step history from Firestore for current user
+  Future<void> loadStepHistoryFromDb() async {
+    try {
+      final items = await DatabaseService().getStepHistory();
+      _stepHistory.clear();
+      _stepHistory.addAll(items);
+    } catch (e) {
+      // ignore for now
+    }
   }
 
   /// Get step history

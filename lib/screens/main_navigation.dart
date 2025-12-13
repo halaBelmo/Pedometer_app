@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:pedo_metreapp/services/stats_service.dart';
 import 'package:pedo_metreapp/screens/home_screen.dart';
 import 'package:pedo_metreapp/screens/stats_screen.dart';
 import 'package:pedo_metreapp/screens/ble_pedometer_screen.dart';
+import 'package:pedo_metreapp/screens/settings_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   final String userName;
@@ -24,10 +26,21 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   void initState() {
     super.initState();
+    // Load user profile and steps from DB (if signed-in)
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await StatsService().loadProfileFromDb();
+        await StatsService().loadStepHistoryFromDb();
+        setState(() {});
+      } catch (e) {
+        // ignore errors for now
+      }
+    });
     _screens = [
       HomeScreen(widget.userName),
       StatsScreen(),
       const BLEPedometerScreen(),
+      const SettingsScreen(),
     ];
   }
 
@@ -45,7 +58,7 @@ class _MainNavigationState extends State<MainNavigation> {
         currentIndex: _selectedIndex,
         onTap: _onNavItemTapped,
         backgroundColor: const Color(0xFF1E1E1E),
-        selectedItemColor: const Color(0xFF2196F3),
+        selectedItemColor: const Color.fromARGB(255, 126, 86, 249),
         unselectedItemColor: Colors.grey[600],
         elevation: 8,
         type: BottomNavigationBarType.fixed,
@@ -62,8 +75,13 @@ class _MainNavigationState extends State<MainNavigation> {
           ),
           BottomNavigationBarItem(
             icon: const Icon(Icons.bluetooth_outlined),
-            activeIcon: const Icon(Icons.bluetooth),
-            label: 'BLE',
+            activeIcon: const Icon(Icons.on_device_training),
+            label: 'Device',
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.settings_outlined),
+            activeIcon: const Icon(Icons.settings),
+            label: 'Settings',
           ),
         ],
       ),

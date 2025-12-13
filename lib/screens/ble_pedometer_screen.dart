@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:pedo_metreapp/services/ble_pedometer_service.dart';
+import 'package:pedo_metreapp/models/step_data.dart';
+import 'package:pedo_metreapp/services/stats_service.dart';
+import 'package:pedo_metreapp/services/database_service.dart';
 
 class BLEPedometerScreen extends StatefulWidget {
   const BLEPedometerScreen({super.key});
@@ -24,11 +27,18 @@ class _BLEPedometerScreenState extends State<BLEPedometerScreen> {
 
     // Keep local view in sync with global step count
     _stepCount = _bleService.currentStepCount;
-    _bleService.stepCountStream.listen((count) {
+    _bleService.stepCountStream.listen((count) async {
       if (mounted) {
         setState(() {
           _stepCount = count;
         });
+      }
+      // Persist the snapshot to DB via StatsService
+      try {
+        final stepData = StepData(steps: count, timestamp: DateTime.now());
+        await StatsService().addStepData(stepData);
+      } catch (e) {
+        // ignore
       }
     });
   }
@@ -82,6 +92,10 @@ class _BLEPedometerScreenState extends State<BLEPedometerScreen> {
       });
 
       await _bleService.startScanning();
+      // Persist scanning state
+      try {
+        await DatabaseService().saveUserState({'scanning': true});
+      } catch (e) {}
 
       // Listen to scan results
       _bleService.getScanResults().listen((results) {
@@ -93,6 +107,10 @@ class _BLEPedometerScreenState extends State<BLEPedometerScreen> {
       // Stop scanning after 10 seconds
       await Future.delayed(const Duration(seconds: 10));
       await _bleService.stopScanning();
+      // Persist scanning stopped
+      try {
+        await DatabaseService().saveUserState({'scanning': false});
+      } catch (e) {}
       setState(() {
         _statusMessage = 'Scan complete. Found ${_scanResults.length} device(s)';
       });
@@ -110,12 +128,21 @@ class _BLEPedometerScreenState extends State<BLEPedometerScreen> {
       setState(() {
         _statusMessage = 'Connected to ${device.name}';
       });
+      try {
+        await DatabaseService().saveUserState({'connected': true, 'deviceName': device.name});
+      } catch (e) {}
 
       // Listen to step count updates
-      _bleService.stepCountStream.listen((stepCount) {
+      _bleService.stepCountStream.listen((stepCount) async {
         setState(() {
           _stepCount = stepCount;
         });
+        try {
+          final stepData = StepData(steps: stepCount, timestamp: DateTime.now());
+          await StatsService().addStepData(stepData);
+        } catch (e) {
+          // ignore
+        }
       });
 
       // Show success dialog
@@ -135,6 +162,9 @@ class _BLEPedometerScreenState extends State<BLEPedometerScreen> {
         _stepCount = 0;
         _statusMessage = 'Disconnected';
       });
+      try {
+        await DatabaseService().saveUserState({'connected': false, 'deviceName': ''});
+      } catch (e) {}
     } catch (e) {
       _updateStatus('Error disconnecting: $e');
     }
@@ -171,7 +201,7 @@ class _BLEPedometerScreenState extends State<BLEPedometerScreen> {
         backgroundColor: const Color(0xFF121212),
         elevation: 0,
         title: Text(
-          'BLE Pedometer',
+          'Pedometer Device',
           style: GoogleFonts.poppins(
             fontWeight: FontWeight.bold,
             fontSize: 22,
@@ -191,7 +221,7 @@ class _BLEPedometerScreenState extends State<BLEPedometerScreen> {
             _buildStatusCard(),
             const SizedBox(height: 24),
 
-            // Step Counter Display
+            // Step Counter Display     
             if (_bleService.isConnected)
               _buildStepCounterDisplay()
             else
@@ -204,8 +234,7 @@ class _BLEPedometerScreenState extends State<BLEPedometerScreen> {
 
             // Scan Results
             if (_scanResults.isNotEmpty) _buildDevicesList(),
-          ],
-        ),
+          ],),
       ),
     );
   }

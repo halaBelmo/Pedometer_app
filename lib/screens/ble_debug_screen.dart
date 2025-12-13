@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class BLEDebugScreen extends StatefulWidget {
   const BLEDebugScreen({super.key});
@@ -18,6 +20,7 @@ class _BLEDebugScreenState extends State<BLEDebugScreen> {
   void initState() {
     super.initState();
     _checkBluetoothState();
+    _requestLocationPermission();
   }
 
   Future<void> _checkBluetoothState() async {
@@ -35,12 +38,56 @@ class _BLEDebugScreenState extends State<BLEDebugScreen> {
     }
   }
 
+  Future<bool> _requestLocationPermission() async {
+    try {
+      final PermissionStatus status = await Permission.locationWhenInUse.status;
+
+      if (status.isGranted) {
+        _addLog('Location permission already granted');
+        return true;
+      }
+
+      final Map<Permission, PermissionStatus> results = await [
+        Permission.locationWhenInUse,
+        if (Platform.isAndroid) Permission.bluetoothScan,
+        if (Platform.isAndroid) Permission.bluetoothConnect,
+      ].request();
+
+      final bool allGranted = results.values.every((s) => s.isGranted);
+
+      if (allGranted) {
+        _addLog('Required permissions granted');
+        return true;
+      }
+
+      if (results.values.any((s) => s.isPermanentlyDenied)) {
+        _addLog('One or more permissions are permanently denied');
+        if (mounted) {
+          _showPermissionDeniedDialog();
+        }
+        return false;
+      }
+
+      _addLog('Required permissions not granted');
+      return false;
+    } catch (e) {
+      _addLog('Permission request failed: $e');
+      return false;
+    }
+  }
+
   Future<void> _startScan() async {
     if (_isScanning) return;
     
     _scanResults.clear();
     _logs.clear();
     _addLog('Starting BLE scan...');
+
+    final bool granted = await _requestLocationPermission();
+    if (!granted) {
+      _addLog('Scan aborted - required permissions not granted');
+      return;
+    }
     
     setState(() => _isScanning = true);
 
@@ -50,7 +97,6 @@ class _BLEDebugScreenState extends State<BLEDebugScreen> {
         androidScanMode: AndroidScanMode.lowLatency,
       );
 
-      // Listen to scan results
       FlutterBluePlus.scanResults.listen((results) {
         _scanResults = results;
         
@@ -122,6 +168,37 @@ class _BLEDebugScreenState extends State<BLEDebugScreen> {
         _logs.add('${DateTime.now().toString().split('.')[0]} - $message');
       });
     }
+  }
+
+  void _showPermissionDeniedDialog() {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Permission required'),
+          content: const Text(
+            'Location and/or Bluetooth permissions are required to scan for BLE devices. '
+            'Please enable these permissions in app settings.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                openAppSettings();
+                Navigator.of(context).pop();
+              },
+              child: const Text('Open Settings'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
