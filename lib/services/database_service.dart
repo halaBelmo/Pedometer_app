@@ -36,7 +36,6 @@ class DatabaseService {
         .collection('steps')
         .orderBy('timestamp', descending: false)
         .get();
-
     return snapshot.docs.map((d) {
       final data = d.data();
       final timestamp = (data['timestamp'] as Timestamp).toDate();

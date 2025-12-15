@@ -1,4 +1,5 @@
 class StepData {
+  
   final int steps;
   final DateTime timestamp;
 
